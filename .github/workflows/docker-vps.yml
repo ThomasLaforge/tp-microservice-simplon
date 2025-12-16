@@ -1,86 +1,76 @@
-name: Build & Deploy (split jobs)
+name: Build and Deploy to VPS
 
 on:
   push:
-    branches: [ main ]
-  workflow_dispatch:
-
-env:
-  IMAGE_BACK: ${{ secrets.DOCKERHUB_USERNAME }}/student-back
-  IMAGE_FRONT: ${{ secrets.DOCKERHUB_USERNAME }}/student-frontend
+    branches:
+      - "main"
 
 jobs:
-  build_back:
+  build-and-push:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login DockerHub
+      - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build & Push BACK
-        uses: docker/build-push-action@v6
-        with:
-          context: ./back
-          push: true
-          tags: |
-            ${{ env.IMAGE_BACK }}:latest
-
-  build_front:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login DockerHub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Build & Push FRONT
-        uses: docker/build-push-action@v6
-        with:
-          context: ./student-frontend
-          push: true
-          tags: |
-            ${{ env.IMAGE_FRONT }}:latest
-
-  build_api_gateway:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login DockerHub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Build & Push API GATEWAY
+      - name: Build and push Gateway
         uses: docker/build-push-action@v6
         with:
           context: ./gateway
           push: true
-          tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/student-api-gateway:latest
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/tp-gateway:latest
+
+      - name: Build and push Game Service
+        uses: docker/build-push-action@v6
+        with:
+          context: ./service-jeux
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/tp-game-service:latest
+
+      - name: Build and push Music Service
+        uses: docker/build-push-action@v6
+        with:
+          context: ./service-musique
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/tp-music-service:latest
 
   deploy:
-    needs: [build_back, build_front, build_api_gateway]
+    needs: build-and-push
     runs-on: ubuntu-latest
     steps:
-      
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create directory on VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          script: mkdir -p /root/tp-microservice
+
+      - name: Copy docker-compose.prod.yml to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          source: "docker-compose.prod.yml"
+          target: "/root/tp-microservice"
+
+      - name: Deploy on VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          script: |
+            cd /root/tp-microservice
+            export DOCKERHUB_USERNAME=${{ secrets.DOCKERHUB_USERNAME }}
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d
