@@ -1,0 +1,18 @@
+version: "3.8"
+services:
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    ports:
+      - "3002:3002"
+
+  game-service:
+    build:
+      context: ./service-jeux
+      dockerfile: Dockerfile
+
+  music-service:
+    build:
+      context: ./service-musique
+      dockerfile: Dockerfile
