@@ -15,4 +15,5 @@ app.use('/games', createProxyMiddleware({
 
 app.listen(3002, '0.0.0.0', () => {
   console.log('Gateway listening on port 3002');
+  console.log('Proxying /musics to http://music-service:3000');
 });
