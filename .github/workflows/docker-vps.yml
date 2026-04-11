@@ -66,9 +66,9 @@ jobs:
       - name: Deploy on VPS
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          password: ${{ secrets.VPS_PASSWORD }}
+          host: ${{ secrets.VPS_HOST }} vps115226.serveur-vps.net
+          username: ${{ secrets.VPS_USER }} root
+          password: ${{ secrets.VPS_PASSWORD }} Rulu1YMVNTu
           script: |
             cd /root/tp-microservice
             export DOCKERHUB_USERNAME=${{ secrets.DOCKERHUB_USERNAME }}
